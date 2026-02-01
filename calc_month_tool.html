@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>契約回数シミュレーター</title>
+    <style>
+        body { font-family: sans-serif; background-color: #f4f7f9; padding: 20px; color: #333; line-height: 1.6; }
+        .container { max-width: 500px; margin: 0 auto; background: white; padding: 30px; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        h2 { font-size: 1.3rem; border-bottom: 3px solid #0056b3; padding-bottom: 10px; margin-bottom: 25px; color: #2c3e50; }
+        .form-group { margin-bottom: 18px; }
+        label { display: block; margin-bottom: 8px; font-weight: bold; font-size: 0.9rem; color: #555; }
+        .flex-inputs { display: flex; gap: 10px; }
+        input, select { width: 100%; padding: 12px; border: 1px solid #ccd1d9; border-radius: 8px; box-sizing: border-box; font-size: 1rem; }
+        button { width: 100%; padding: 15px; background-color: #0056b3; color: white; border: none; border-radius: 8px; font-size: 1.1rem; font-weight: bold; cursor: pointer; margin-top: 10px; transition: 0.3s; }
+        button:hover { background-color: #004494; }
+        .result-area { margin-top: 25px; padding: 20px; background-color: #f8f9fa; border-radius: 10px; border: 1px solid #e9ecef; display: none; }
+        .result-item { margin-bottom: 12px; font-size: 1rem; border-bottom: 1px dashed #ddd; padding-bottom: 8px; }
+        .highlight { font-weight: bold; color: #d9534f; font-size: 1.2rem; }
+        .period-box { background: #e7f1ff; padding: 5px 10px; border-radius: 5px; font-weight: bold; color: #0056b3; }
+        .notes { font-size: 0.8rem; color: #666; margin-top: 15px; background: #fffbe6; padding: 10px; border-radius: 5px; border: 1px solid #ffe58f; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>契約計算シュミレーター</h2>
+    
+    <div class="form-group">
+        <label>開始年月</label>
+        <div class="flex-inputs">
+            <select id="start-year"></select>
+            <select id="start-month"></select>
+        </div>
+    </div>
+
+    <div class="form-group">
+        <label>現在の学年</label>
+        <select id="current-grade">
+            <option value="1">小学1年</option><option value="2">小学2年</option><option value="3">小学3年</option>
+            <option value="4">小学4年</option><option value="5">小学5年</option><option value="6">小学6年</option>
+            <option value="7">中学1年</option><option value="8">中学2年</option><option value="9">中学3年</option>
+            <option value="10">高校1年</option><option value="11">高校2年</option><option value="12">高校3年</option>
+        </select>
+    </div>
+
+    <div class="form-group">
+        <label>終了学年</label>
+        <select id="end-grade">
+            <option value="6">小学6年修了まで（1月終了）</option>
+            <option value="9">中学3年修了まで（2月終了）</option>
+            <option value="12" selected>高校3年修了まで（2月終了）</option>
+        </select>
+    </div>
+
+    <div class="form-group">
+        <label>月規定回数</label>
+        <select id="monthly-count">
+            </option><option value="4">4回</option><option value="6">6回</option>
+            <option value="8">8回</option><option value="10">10回</option><option value="12">12回</option>
+        </select>
+    </div>
+
+    <div class="form-group">
+        <label>追加・減少回数の調整</label>
+        <input type="number" id="adjustment" value="0">
+    </div>
+
+    <button onclick="calculate()">計算を実行する</button>
+
+    <div id="result-area" class="result-area">
+        <div class="result-item">契約期間：<span class="period-box" id="res-period-range">-</span></div>
+        <div class="result-item">総月数：<span id="res-months" class="highlight">-</span> ヶ月</div>
+        <div class="result-item">総回数：<span id="res-final-total" class="highlight">-</span> 回</div>
+        <div class="notes">
+            ※小6修了時は中学受験等を考慮し1月末終了、それ以外は2月末終了として計算しています。案件次第では自身で再計算してください
+        </div>
+    </div>
+</div>
+
+<script>
+    // プルダウンの初期化
+    window.onload = function() {
+        const startYearSel = document.getElementById('start-year');
+        const startMonthSel = document.getElementById('start-month');
+        const now = new Date();
+        const currentYear = now.getFullYear();
+        
+        // 前後5年分を表示
+        for(let i = currentYear - 2; i <= currentYear + 5; i++) {
+            let opt = document.createElement('option');
+            opt.value = i; opt.innerText = i + "年";
+            if(i === currentYear) opt.selected = true;
+            startYearSel.appendChild(opt);
+        }
+        for(let i = 1; i <= 12; i++) {
+            let opt = document.createElement('option');
+            opt.value = i; opt.innerText = i + "月";
+            if(i === now.getMonth() + 1) opt.selected = true;
+            startMonthSel.appendChild(opt);
+        }
+    };
+
+    function calculate() {
+        const startYear = parseInt(document.getElementById('start-year').value);
+        const startMonth = parseInt(document.getElementById('start-month').value);
+        const currentGrade = parseInt(document.getElementById('current-grade').value);
+        const endGrade = parseInt(document.getElementById('end-grade').value);
+        const monthlyCount = parseInt(document.getElementById('monthly-count').value);
+        const adjustment = parseInt(document.getElementById('adjustment').value) || 0;
+
+        if (currentGrade > endGrade) {
+            alert("終了学年は現在の学年より後のものを選択してください。");
+            return;
+        }
+
+        // 基準年度(4月〜翌3月)の計算
+        let fiscalYear = (startMonth <= 3) ? startYear - 1 : startYear;
+
+        // 終了年月の判定
+        let endTargetMonth = (endGrade === 6) ? 1 : 2; // 小6なら1月、他は2月
+        // 終了学年の「年度」は (開始年度 + 学年の差)
+        // 終了する「西暦」は、その年度の翌年（1月・2月なので）
+        let endYear = fiscalYear + (endGrade - currentGrade) + 1;
+
+        // 総月数の計算
+        let totalMonths = (endYear - startYear) * 12 + (endTargetMonth - startMonth) + 1;
+
+        if (totalMonths < 0) {
+            alert("既に終了期間を過ぎている設定です。");
+            return;
+        }
+
+        // 結果計算
+        let finalTotal = (totalMonths * monthlyCount) + adjustment;
+
+        // 表示
+        document.getElementById('result-area').style.display = 'block';
+        document.getElementById('res-period-range').innerText = `${startYear}年${startMonth}月 ～ ${endYear}年${endTargetMonth}月`;
+        document.getElementById('res-months').innerText = totalMonths;
+        document.getElementById('res-final-total').innerText = finalTotal;
+    }
+</script>
+
+</body>
+</html>
